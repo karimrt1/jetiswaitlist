@@ -84,6 +84,10 @@ describe("validateLead", () => {
     expect(validateLead({ ...base, channel: "email" }).errors.contact).toBeDefined();
   });
 
+  it("rejects names that arrived in a broken encoding", () => {
+    expect(validateLead({ ...base, name: "��� Тест" }).errors.name).toBeDefined();
+  });
+
   it("rejects over-long names", () => {
     expect(validateLead({ ...base, name: "а".repeat(81) }).errors.name).toBeDefined();
   });

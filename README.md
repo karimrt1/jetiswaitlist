@@ -55,9 +55,13 @@ pnpm dev                             # http://localhost:3000
 | `SUPABASE_URL` | сервер |
 | `SUPABASE_PUBLISHABLE_KEY` | вход в админку и запросы админа (действуют правила RLS) |
 | `SUPABASE_SECRET_KEY` | только endpoint формы, вызов одной функции БД |
-| `IP_HASH_SECRET` | ≥ 32 случайных символа; хэширование IP для ограничения частоты |
+| `IP_HASH_SECRET` | необязательно: ≥ 32 случайных символа для хэширования IP; если не задан, ключ выводится из `SUPABASE_SECRET_KEY` |
 
-Все переменные серверные: в браузер не попадает ни одна.
+Все переменные серверные: в браузер не попадает ни одна. Обязательны `SUPABASE_URL`,
+`SUPABASE_SECRET_KEY` (форма) и `SUPABASE_PUBLISHABLE_KEY` (админка). После изменения
+переменных в Vercel нужен новый деплой (Deployments → Redeploy): старый деплой их не видит.
+Если чего-то не хватает, в логах функции будет строка
+`[waitlist] not configured: missing environment variables` со списком имён.
 
 ## Деплой
 

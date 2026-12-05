@@ -75,6 +75,7 @@ export const MESSAGES = {
   role: "Выберите, кто вы",
   nameRequired: "Введите имя",
   nameTooShort: "Имя слишком короткое",
+  nameEncoding: "Имя содержит нечитаемые символы — введите его ещё раз",
   channel: "Выберите способ связи",
   phone: "Введите номер телефона, например +7 705 123 45 67",
   email: "Введите e-mail, например name@mail.kz",
@@ -93,6 +94,8 @@ export function validateLead(raw: Record<string, unknown>): {
 
   const name = cleanText(raw.name, LIMITS.name + 1);
   if (!name) errors.name = MESSAGES.nameRequired;
+  // U+FFFD means the text arrived in a broken encoding; better to ask again than store junk.
+  else if (name.includes("�")) errors.name = MESSAGES.nameEncoding;
   else if (name.length < 2) errors.name = MESSAGES.nameTooShort;
   else if (name.length > LIMITS.name) errors.name = `Не больше ${LIMITS.name} символов`;
 

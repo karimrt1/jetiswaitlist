@@ -1,6 +1,6 @@
 import { createHmac } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { serverEnv } from "@/lib/env";
+import { missingEnv, serverEnv } from "@/lib/env";
 import { PRIVACY_POLICY_VERSION } from "@/lib/site";
 import { createServiceClient } from "@/lib/supabase/server";
 import { deriveSource, sanitizeAttribution, validateLead } from "@/lib/validation";
@@ -107,9 +107,15 @@ export async function POST(request: NextRequest) {
   const source = deriveSource(first, ownHost);
   const lastSource = attr.last ? deriveSource(last, ownHost) : null;
 
-  const ipHash = createHmac("sha256", serverEnv.ipHashSecret).update(clientIp(request)).digest("hex");
+  const missing = missingEnv("form");
+  if (missing.length > 0) {
+    // Names only, never values. Shows up in the hosting logs so the fix is obvious.
+    console.error("[waitlist] not configured: missing environment variables", { missing });
+    return rejected(isForm, request, 503, { ok: false, error: "server" });
+  }
 
   try {
+    const ipHash = createHmac("sha256", serverEnv.ipHashSecret).update(clientIp(request)).digest("hex");
     const supabase = createServiceClient();
     const { data: outcome, error } = await supabase.rpc("submit_waitlist_lead", {
       p_ip_hash: ipHash,
@@ -142,7 +148,10 @@ export async function POST(request: NextRequest) {
     }
     return accepted(isForm, request);
   } catch (error) {
-    console.error("[waitlist] submit crashed", { name: error instanceof Error ? error.name : "unknown" });
+    console.error("[waitlist] submit crashed", {
+      name: error instanceof Error ? error.name : "unknown",
+      message: error instanceof Error ? error.message.slice(0, 200) : undefined,
+    });
     return rejected(isForm, request, 500, { ok: false, error: "server" });
   }
 }
