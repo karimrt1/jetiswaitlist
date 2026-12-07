@@ -278,34 +278,28 @@ svg {
 .lang__item--active {
   background: rgba(255, 255, 255, 0.16);
 }
-.lang__item--soon {
-  color: rgba(255, 255, 255, 0.72);
-  cursor: default;
+.lang__entry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
-.lang__soon {
-  display: inline;
-  font-size: 11px;
-  font-weight: 500;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: rgba(255, 235, 0, 0.18);
-  color: var(--yellow);
+a.lang__item {
+  color: rgba(255, 255, 255, 0.85);
+  text-decoration: none;
+  /* At least 24×24 px touch target (WCAG 2.5.8). */
+  min-height: 28px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+a.lang__item:hover {
+  color: var(--white);
+  background: rgba(255, 255, 255, 0.1);
+}
+a.lang__item:focus-visible {
+  outline: 2px solid var(--yellow);
+  outline-offset: 2px;
 }
 .lang__sep {
   opacity: 0.5;
-}
-/* Narrow phones: stack "скоро" under ҚАЗ so it stays visible without crowding the header. */
-@media (max-width: 479px) {
-  .lang__item--soon {
-    flex-direction: column;
-    gap: 2px;
-    padding: 2px 4px;
-    line-height: 1;
-  }
-  .lang__soon {
-    font-size: 10px;
-    padding: 1px 5px;
-  }
 }
 @media (max-width: 359px) {
   .header .btn--sm {

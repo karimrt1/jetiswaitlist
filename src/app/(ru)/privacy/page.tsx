@@ -20,7 +20,7 @@ export default function PrivacyPage() {
   const t = getContent("ru");
   return (
     <>
-      <SiteHeader t={t.header} />
+      <SiteHeader t={t.header} locale="ru" switchPath="/" />
       <main className="page">
         <div className="container container--narrow">
           <article className="prose">

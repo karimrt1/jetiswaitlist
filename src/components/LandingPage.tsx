@@ -1,4 +1,4 @@
-import { getContent } from "@/content";
+import { getContent, type Locale } from "@/content";
 import { CornerArcs, Icon } from "@/components/Decor";
 import { PartnerButtons } from "@/components/PartnerButtons";
 import { PhoneMockup } from "@/components/PhoneMockup";
@@ -11,8 +11,9 @@ const PROBLEM_ICONS = ["compass", "calendar", "eye"] as const;
 const SOLUTION_ICONS = ["puzzle", "clock", "chart"] as const;
 const STEP_ICONS = ["form", "play", "list", "star", "report"] as const;
 
-export default function Home() {
-  const t = getContent("ru");
+/** The whole landing page in one language. Rendered by / (ru) and /kk (kk). */
+export function LandingPage({ locale }: { locale: Locale }) {
+  const t = getContent(locale);
 
   const faqJsonLd = {
     "@context": "https://schema.org",
@@ -34,9 +35,9 @@ export default function Home() {
   return (
     <>
       <a href="#join" className="skip-link">
-        Перейти к форме записи
+        {t.page.skipLink}
       </a>
-      <SiteHeader t={t.header} ctaHref="#join" />
+      <SiteHeader t={t.header} locale={locale} ctaHref="#join" />
 
       <main>
         {/* 1. Hero */}
@@ -60,7 +61,7 @@ export default function Home() {
               </div>
               <p className="hero__note">{t.hero.note}</p>
             </div>
-            <PhoneMockup caption={t.hero.mockupCaption} />
+            <PhoneMockup t={t.mockup} caption={t.hero.mockupCaption} />
           </div>
         </section>
 
@@ -101,7 +102,7 @@ export default function Home() {
                   </span>
                   <h3 className="card__title">{card.title}</h3>
                   <p className="card__text">{card.text}</p>
-                  <span className="card__tag">Планируется</span>
+                  <span className="card__tag">{t.page.plannedTag}</span>
                 </li>
               ))}
             </ul>
@@ -153,7 +154,7 @@ export default function Home() {
                 {t.form.title}
               </h2>
               <p className="form-card__subtitle">{t.form.subtitle}</p>
-              <WaitlistForm t={t.form} />
+              <WaitlistForm t={t.form} locale={locale} />
             </div>
           </div>
         </section>
