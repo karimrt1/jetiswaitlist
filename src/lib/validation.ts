@@ -71,56 +71,79 @@ export type LeadInput = {
   organization: string | null;
 };
 
-export const MESSAGES = {
+/** Inline error texts. Each locale has its own set in src/content (form.errors). */
+export type ErrorMessages = {
+  role: string;
+  nameRequired: string;
+  nameTooShort: string;
+  /** `{max}` is replaced with the limit. */
+  nameTooLong: string;
+  nameEncoding: string;
+  channel: string;
+  phone: string;
+  email: string;
+  /** `{max}` is replaced with the limit. */
+  organizationLong: string;
+  consent: string;
+};
+
+/** Russian defaults, used by the server and by tests. Keep in sync with ru.form.errors. */
+export const MESSAGES: ErrorMessages = {
   role: "Выберите, кто вы",
   nameRequired: "Введите имя",
   nameTooShort: "Имя слишком короткое",
+  nameTooLong: "Не больше {max} символов",
   nameEncoding: "Имя содержит нечитаемые символы — введите его ещё раз",
   channel: "Выберите способ связи",
   phone: "Введите номер телефона, например +7 705 123 45 67",
   email: "Введите e-mail, например name@mail.kz",
-  organizationLong: `Не больше ${LIMITS.organization} символов`,
+  organizationLong: "Не больше {max} символов",
   consent: "Нужно согласие, чтобы мы могли сообщить о запуске",
-} as const;
+};
 
-export function validateLead(raw: Record<string, unknown>): {
+const withMax = (message: string, max: number) => message.replace("{max}", String(max));
+
+export function validateLead(
+  raw: Record<string, unknown>,
+  messages: ErrorMessages = MESSAGES,
+): {
   data: LeadInput | null;
   errors: FieldErrors;
 } {
   const errors: FieldErrors = {};
 
   const role = ROLES.includes(raw.role as Role) ? (raw.role as Role) : null;
-  if (!role) errors.role = MESSAGES.role;
+  if (!role) errors.role = messages.role;
 
   const name = cleanText(raw.name, LIMITS.name + 1);
-  if (!name) errors.name = MESSAGES.nameRequired;
+  if (!name) errors.name = messages.nameRequired;
   // U+FFFD means the text arrived in a broken encoding; better to ask again than store junk.
-  else if (name.includes("�")) errors.name = MESSAGES.nameEncoding;
-  else if (name.length < 2) errors.name = MESSAGES.nameTooShort;
-  else if (name.length > LIMITS.name) errors.name = `Не больше ${LIMITS.name} символов`;
+  else if (name.includes("�")) errors.name = messages.nameEncoding;
+  else if (name.length < 2) errors.name = messages.nameTooShort;
+  else if (name.length > LIMITS.name) errors.name = withMax(messages.nameTooLong, LIMITS.name);
 
   const channel = CHANNELS.includes(raw.channel as Channel) ? (raw.channel as Channel) : null;
-  if (!channel) errors.channel = MESSAGES.channel;
+  if (!channel) errors.channel = messages.channel;
 
   const contactRaw = typeof raw.contact === "string" ? raw.contact : "";
   let contact: string | null = null;
   if (channel === "phone") {
     contact = normalizePhone(contactRaw);
-    if (!contact) errors.contact = MESSAGES.phone;
+    if (!contact) errors.contact = messages.phone;
   } else if (channel === "email") {
     contact = normalizeEmail(contactRaw);
-    if (!contact) errors.contact = MESSAGES.email;
+    if (!contact) errors.contact = messages.email;
   }
 
   // Organization is only meaningful for specialists and centers; parents never send it.
   let organization: string | null = null;
   if (role && role !== "parent") {
     const org = cleanText(raw.organization, LIMITS.organization + 1);
-    if (org.length > LIMITS.organization) errors.organization = MESSAGES.organizationLong;
+    if (org.length > LIMITS.organization) errors.organization = withMax(messages.organizationLong, LIMITS.organization);
     else organization = org || null;
   }
 
-  if (raw.consent !== true) errors.consent = MESSAGES.consent;
+  if (raw.consent !== true) errors.consent = messages.consent;
 
   if (Object.keys(errors).length > 0 || !role || !channel || !contact) {
     return { data: null, errors };
