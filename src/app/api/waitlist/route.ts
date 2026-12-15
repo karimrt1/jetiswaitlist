@@ -19,13 +19,13 @@ function json(body: Record<string, unknown>, status = 200) {
 }
 
 /** Neutral answer: the same for a new lead, a repeat sign-up and a silently dropped bot. */
-function accepted(isForm: boolean, request: NextRequest) {
-  if (isForm) return NextResponse.redirect(new URL("/thanks", request.url), 303);
+function accepted(thanks: string | null, request: NextRequest) {
+  if (thanks) return NextResponse.redirect(new URL(thanks, request.url), 303);
   return json({ ok: true });
 }
 
-function rejected(isForm: boolean, request: NextRequest, status: number, body: Record<string, unknown>) {
-  if (isForm) return NextResponse.redirect(new URL("/thanks?status=error", request.url), 303);
+function rejected(thanks: string | null, request: NextRequest, status: number, body: Record<string, unknown>) {
+  if (thanks) return NextResponse.redirect(new URL(`${thanks}?status=error`, request.url), 303);
   return json(body, status);
 }
 
@@ -48,7 +48,11 @@ function clientIp(request: NextRequest): string {
   return forwarded || request.headers.get("x-real-ip") || "unknown";
 }
 
-async function readBody(request: NextRequest): Promise<{ body: Record<string, unknown>; isForm: boolean } | null> {
+/**
+ * `thanks` is set only for the no-JavaScript form fallback: the thank-you page to redirect to,
+ * in the language of the page the form was on. JSON requests get JSON back (thanks: null).
+ */
+async function readBody(request: NextRequest): Promise<{ body: Record<string, unknown>; thanks: string | null } | null> {
   const type = request.headers.get("content-type") ?? "";
   const declared = Number(request.headers.get("content-length") ?? 0);
   if (declared > MAX_BODY_BYTES) return null;
@@ -59,7 +63,7 @@ async function readBody(request: NextRequest): Promise<{ body: Record<string, un
     try {
       const parsed: unknown = JSON.parse(text);
       return parsed && typeof parsed === "object" && !Array.isArray(parsed)
-        ? { body: parsed as Record<string, unknown>, isForm: false }
+        ? { body: parsed as Record<string, unknown>, thanks: null }
         : null;
     } catch {
       return null;
@@ -69,7 +73,7 @@ async function readBody(request: NextRequest): Promise<{ body: Record<string, un
   if (type.startsWith("application/x-www-form-urlencoded")) {
     const form = new URLSearchParams(text);
     return {
-      isForm: true,
+      thanks: form.get("locale") === "kk" ? "/kk/thanks" : "/thanks",
       body: {
         role: form.get("role"),
         name: form.get("name"),
@@ -89,16 +93,16 @@ export async function POST(request: NextRequest) {
 
   const parsed = await readBody(request);
   if (!parsed) return json({ ok: false, error: "bad_request" }, 400);
-  const { body, isForm } = parsed;
+  const { body, thanks } = parsed;
 
   // Honeypot: a hidden field people never see. Bots that fill it get a fake success.
-  if (typeof body.website === "string" && body.website.trim() !== "") return accepted(isForm, request);
+  if (typeof body.website === "string" && body.website.trim() !== "") return accepted(thanks, request);
   if (typeof body.elapsedMs === "number" && body.elapsedMs >= 0 && body.elapsedMs < MIN_FILL_MS) {
-    return accepted(isForm, request);
+    return accepted(thanks, request);
   }
 
   const { data, errors } = validateLead(body);
-  if (!data) return rejected(isForm, request, 422, { ok: false, error: "validation", fields: errors });
+  if (!data) return rejected(thanks, request, 422, { ok: false, error: "validation", fields: errors });
 
   const attr = body.attribution && typeof body.attribution === "object" ? (body.attribution as Record<string, unknown>) : {};
   const first = sanitizeAttribution(attr.first);
@@ -111,7 +115,7 @@ export async function POST(request: NextRequest) {
   if (missing.length > 0) {
     // Names only, never values. Shows up in the hosting logs so the fix is obvious.
     console.error("[waitlist] not configured: missing environment variables", { missing });
-    return rejected(isForm, request, 503, { ok: false, error: "server" });
+    return rejected(thanks, request, 503, { ok: false, error: "server" });
   }
 
   try {
@@ -141,18 +145,18 @@ export async function POST(request: NextRequest) {
     if (error) {
       // Log the database error code only: never the request body or the contact.
       console.error("[waitlist] submit failed", { code: error.code });
-      return rejected(isForm, request, 500, { ok: false, error: "server" });
+      return rejected(thanks, request, 500, { ok: false, error: "server" });
     }
     if (outcome === "rate_limited") {
-      return rejected(isForm, request, 429, { ok: false, error: "rate_limited" });
+      return rejected(thanks, request, 429, { ok: false, error: "rate_limited" });
     }
-    return accepted(isForm, request);
+    return accepted(thanks, request);
   } catch (error) {
     console.error("[waitlist] submit crashed", {
       name: error instanceof Error ? error.name : "unknown",
       message: error instanceof Error ? error.message.slice(0, 200) : undefined,
     });
-    return rejected(isForm, request, 500, { ok: false, error: "server" });
+    return rejected(thanks, request, 500, { ok: false, error: "server" });
   }
 }
 

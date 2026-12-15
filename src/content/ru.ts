@@ -1,9 +1,21 @@
+import { MESSAGES } from "../lib/validation";
+
 /** All public copy in Russian. Keep claims modest: Jetis is not launched yet. */
 export const ru = {
+  meta: {
+    title: "Jetis — развивающие игры для детей 3–8 лет с ЗПР",
+    description:
+      "Игры по уровню ребёнка и понятный план на каждый день для родителей. Запишитесь в список ожидания и узнайте о запуске Jetis первыми.",
+    ogAlt: "Jetis — список ожидания",
+  },
   header: {
     cta: "Встать в список",
     langLabel: "Язык сайта",
-    kkSoon: "Қазақша нұсқасы — скоро",
+    homeLabel: "Jetis — на главную",
+  },
+  page: {
+    skipLink: "Перейти к форме записи",
+    plannedTag: "Планируется",
   },
   hero: {
     badge: "Скоро запуск",
@@ -14,6 +26,20 @@ export const ru = {
     secondary: "Как это будет работать",
     note: "Бесплатно на старте · Без спама · Только новость о запуске",
     mockupCaption: "Демонстрационный макет. Приложение ещё в разработке.",
+  },
+  mockup: {
+    demo: "ДЕМО",
+    hello: "Доброе утро!",
+    title: "План на сегодня",
+    progress: "2 из 5 игр · 15 минут",
+    tasks: [
+      { title: "Найди пару", tag: "Внимание · 3 мин" },
+      { title: "Цвета и формы", tag: "Восприятие · 3 мин" },
+      { title: "Повтори звук", tag: "Речь · 3 мин" },
+      { title: "Собери картинку", tag: "Мышление · 3 мин" },
+    ],
+    tipTitle: "Подсказка для родителя",
+    tip: "Хвалите за попытку, а не только за результат.",
   },
   problem: {
     title: "Родителям часто трудно заниматься дома",
@@ -68,6 +94,7 @@ export const ru = {
     optional: "необязательно",
     consentBefore: "Я согласен(на) на обработку моих контактных данных, чтобы получить сообщение о запуске Jetis, согласно ",
     consentLink: "политике конфиденциальности",
+    consentAfter: ".",
     privacyNote: "Мы не спрашиваем данные ребёнка и сведения о здоровье.",
     submit: "Встать в список",
     submitting: "Отправляем…",
@@ -79,6 +106,16 @@ export const ru = {
     successText:
       "Мы используем ваш контакт только для того, чтобы сообщить о запуске Jetis. Если вы уже оставляли заявку, повторно записываться не нужно.",
     successAgain: "Отправить ещё одну заявку",
+    /** Inline field errors; the texts live next to the validator in src/lib/validation.ts. */
+    errors: MESSAGES,
+  },
+  thanks: {
+    metaTitle: "Заявка",
+    failedTitle: "Заявку не удалось отправить",
+    failedText:
+      "Проверьте, что указали имя, корректный телефон или e-mail и отметили согласие, и попробуйте ещё раз.",
+    backToForm: "Вернуться к форме",
+    home: "На главную",
   },
   faq: {
     title: "Частые вопросы",

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import type { Content } from "@/content";
+import type { Content, Locale } from "@/content";
 import { captureAttribution, getAttribution } from "@/lib/attribution-client";
 import { LIMITS, validateLead, type Channel, type FieldErrors, type Role } from "@/lib/validation";
 
@@ -14,7 +14,7 @@ const FIELD_ORDER: Field[] = ["role", "name", "channel", "contact", "organizatio
 
 const msSince = (start: number) => Date.now() - start;
 
-export function WaitlistForm({ t }: { t: Content["form"] }) {
+export function WaitlistForm({ t, locale }: { t: Content["form"]; locale: Locale }) {
   const uid = useId();
   const id = (name: string) => `${uid}-${name}`;
 
@@ -53,7 +53,7 @@ export function WaitlistForm({ t }: { t: Content["form"] }) {
   }, [status]);
 
   const values = { role, name, channel, contact, organization, consent };
-  const { errors } = validateLead(values);
+  const { errors } = validateLead(values, t.errors);
   const visible = (field: Field) => (showAll || touched[field] ? errors[field] : undefined);
   const touch = (field: Field) => () => setTouched((prev) => ({ ...prev, [field]: true }));
 
@@ -70,7 +70,7 @@ export function WaitlistForm({ t }: { t: Content["form"] }) {
     event.preventDefault();
     if (inFlight.current) return; // double tap guard
 
-    const { data, errors: current } = validateLead(values);
+    const { data, errors: current } = validateLead(values, t.errors);
     if (!data) {
       setShowAll(true);
       const first = FIELD_ORDER.find((field) => current[field]);
@@ -289,6 +289,9 @@ export function WaitlistForm({ t }: { t: Content["form"] }) {
         </div>
       )}
 
+      {/* Tells the no-JavaScript fallback which language the thank-you page should be in. */}
+      <input type="hidden" name="locale" value={locale} />
+
       {/* Honeypot: hidden from people and screen readers; bots tend to fill every field. */}
       <div className="hp" aria-hidden="true">
         <label>
@@ -314,10 +317,10 @@ export function WaitlistForm({ t }: { t: Content["form"] }) {
           />
           <span>
             {t.consentBefore}
-            <a href="/privacy" target="_blank" rel="noopener">
+            <a href="/privacy" hrefLang="ru" target="_blank" rel="noopener">
               {t.consentLink}
             </a>
-            .
+            {t.consentAfter}
           </span>
         </label>
         {visible("consent") && (

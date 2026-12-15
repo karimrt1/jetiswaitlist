@@ -24,7 +24,10 @@ export function SiteFooter({ t }: { t: Content["footer"] }) {
               </a>
             </li>
             <li>
-              <a href="/privacy">{t.privacy}</a>
+              {/* The policy exists in Russian only for now. */}
+              <a href="/privacy" hrefLang="ru">
+                {t.privacy}
+              </a>
             </li>
           </ul>
         </div>

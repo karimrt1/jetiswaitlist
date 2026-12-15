@@ -1,28 +1,61 @@
-import Link from "next/link";
-import type { Content } from "@/content";
+import type { Content, Locale } from "@/content";
+import { LOCALE_ORDER, LOCALES, localePath } from "@/content";
 
-export function SiteHeader({ t, ctaHref = "/#join" }: { t: Content["header"]; ctaHref?: string }) {
+/**
+ * Language switch links to the same page in the other language. The two languages use
+ * separate root layouts (each sets its own <html lang>), so switching is a full page load.
+ */
+export function SiteHeader({
+  t,
+  locale,
+  ctaHref,
+  switchPath = "/",
+}: {
+  t: Content["header"];
+  locale: Locale;
+  ctaHref?: string;
+  /** Path of the current page without the locale prefix, so the switch stays on it. */
+  switchPath?: string;
+}) {
   return (
     <header className="header">
       <div className="container header__inner">
-        <Link href="/" className="logo" aria-label="Jetis — на главную">
+        <a href={localePath(locale, "/")} className="logo" aria-label={t.homeLabel}>
           JETIS
-        </Link>
+        </a>
         <div className="header__right">
-          <div className="lang" role="group" aria-label={t.langLabel}>
-            <span className="lang__item lang__item--active" aria-current="true">
-              RU
-            </span>
-            <span className="lang__sep" aria-hidden="true">
-              /
-            </span>
-            {/* Kazakh is not translated yet: shown as "soon", not as a working link. */}
-            <span className="lang__item lang__item--soon" lang="kk" title={t.kkSoon}>
-              ҚАЗ<span className="lang__soon" aria-hidden="true">скоро</span>
-              <span className="sr-only">{t.kkSoon}</span>
-            </span>
-          </div>
-          <a href={ctaHref} className="btn btn--primary btn--sm">
+          <nav className="lang" aria-label={t.langLabel}>
+            {LOCALE_ORDER.map((code, index) => {
+              const info = LOCALES[code];
+              const active = code === locale;
+              return (
+                <span key={code} className="lang__entry">
+                  {index > 0 && (
+                    <span className="lang__sep" aria-hidden="true">
+                      /
+                    </span>
+                  )}
+                  {active ? (
+                    <span className="lang__item lang__item--active" aria-current="true" lang={info.htmlLang} title={info.name}>
+                      {info.label}
+                    </span>
+                  ) : (
+                    <a
+                      className="lang__item"
+                      href={localePath(code, switchPath)}
+                      hrefLang={info.htmlLang}
+                      lang={info.htmlLang}
+                      title={info.name}
+                    >
+                      {info.label}
+                      <span className="sr-only"> — {info.name}</span>
+                    </a>
+                  )}
+                </span>
+              );
+            })}
+          </nav>
+          <a href={ctaHref ?? localePath(locale, "/#join")} className="btn btn--primary btn--sm">
             {t.cta}
           </a>
         </div>
