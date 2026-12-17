@@ -3,14 +3,14 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { Content, Locale } from "@/content";
 import { captureAttribution, getAttribution } from "@/lib/attribution-client";
-import { LIMITS, validateLead, type Channel, type FieldErrors, type Role } from "@/lib/validation";
+import { LIMITS, validateLead, type FieldErrors, type Role } from "@/lib/validation";
 
 export const SELECT_ROLE_EVENT = "jetis:select-role";
 
 type Status = "idle" | "submitting" | "success" | "network" | "rate_limited" | "server";
 type Field = keyof FieldErrors;
 
-const FIELD_ORDER: Field[] = ["role", "name", "channel", "contact", "organization", "consent"];
+const FIELD_ORDER: Field[] = ["role", "name", "phone", "email", "organization", "consent"];
 
 const msSince = (start: number) => Date.now() - start;
 
@@ -20,8 +20,8 @@ export function WaitlistForm({ t, locale }: { t: Content["form"]; locale: Locale
 
   const [role, setRole] = useState<Role>("parent");
   const [name, setName] = useState("");
-  const [channel, setChannel] = useState<Channel>("phone");
-  const [contact, setContact] = useState("");
+  const [phone, setPhone] = useState("");
+  const [email, setEmail] = useState("");
   const [organization, setOrganization] = useState("");
   const [consent, setConsent] = useState(false);
   const [touched, setTouched] = useState<Partial<Record<Field, boolean>>>({});
@@ -52,14 +52,15 @@ export function WaitlistForm({ t, locale }: { t: Content["form"]; locale: Locale
     if (status === "success") successRef.current?.focus();
   }, [status]);
 
-  const values = { role, name, channel, contact, organization, consent };
+  const values = { role, name, phone, email, organization, consent };
   const { errors } = validateLead(values, t.errors);
   const visible = (field: Field) => (showAll || touched[field] ? errors[field] : undefined);
   const touch = (field: Field) => () => setTouched((prev) => ({ ...prev, [field]: true }));
 
   const reset = useCallback(() => {
     setName("");
-    setContact("");
+    setPhone("");
+    setEmail("");
     setOrganization("");
     setConsent(false);
     setTouched({});
@@ -136,7 +137,8 @@ export function WaitlistForm({ t, locale }: { t: Content["form"]; locale: Locale
   }
 
   const submitting = status === "submitting";
-  const contactError = visible("contact");
+  const phoneError = visible("phone");
+  const emailError = visible("email");
   const hasVisibleErrors = showAll && Object.keys(errors).length > 0;
   const statusMessage =
     status === "network" ? t.networkError : status === "rate_limited" ? t.rateLimited : status === "server" ? t.serverError : "";
@@ -206,57 +208,65 @@ export function WaitlistForm({ t, locale }: { t: Content["form"]; locale: Locale
         )}
       </div>
 
-      <fieldset className="field">
-        <legend className="field__label">{t.channelLegend}</legend>
-        <div className="segmented segmented--2">
-          {(["phone", "email"] as const).map((value, index) => (
-            <label key={value} className="segmented__option">
-              <input
-                type="radio"
-                name="channel"
-                value={value}
-                checked={channel === value}
-                onChange={() => {
-                  setChannel(value);
-                  setContact("");
-                  setTouched((prev) => ({ ...prev, contact: false }));
-                }}
-                data-field={index === 0 ? "channel" : undefined}
-              />
-              <span>{t.channels[value]}</span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
       <div className="field">
-        <label className="field__label" htmlFor={id("contact")}>
-          {channel === "phone" ? t.phoneLabel : t.emailLabel}
+        <label className="field__label" htmlFor={id("phone")}>
+          {t.phoneLabel}
         </label>
         <input
-          id={id("contact")}
-          key={channel}
-          data-field="contact"
+          id={id("phone")}
+          data-field="phone"
           className="input"
-          name="contact"
-          type={channel === "phone" ? "tel" : "email"}
-          inputMode={channel === "phone" ? "tel" : "email"}
-          autoComplete={channel === "phone" ? "tel" : "email"}
+          name="phone"
+          type="tel"
+          inputMode="tel"
+          autoComplete="tel"
+          enterKeyHint="next"
+          placeholder={t.phonePlaceholder}
+          maxLength={LIMITS.phoneRaw}
+          value={phone}
+          onChange={(e) => setPhone(e.target.value)}
+          onBlur={touch("phone")}
+          aria-invalid={Boolean(phoneError)}
+          aria-describedby={phoneError ? id("phone-error") : id("phone-hint")}
+          required
+        />
+        {phoneError ? (
+          <p id={id("phone-error")} className="field__error">
+            {phoneError}
+          </p>
+        ) : (
+          <p id={id("phone-hint")} className="field__hint">
+            {t.phoneHint}
+          </p>
+        )}
+      </div>
+
+      <div className="field">
+        <label className="field__label" htmlFor={id("email")}>
+          {t.emailLabel} <span className="field__optional">({t.optional})</span>
+        </label>
+        <input
+          id={id("email")}
+          data-field="email"
+          className="input"
+          name="email"
+          type="email"
+          inputMode="email"
+          autoComplete="email"
           autoCapitalize="none"
           spellCheck={false}
           enterKeyHint="next"
-          placeholder={channel === "phone" ? t.phonePlaceholder : t.emailPlaceholder}
-          maxLength={channel === "phone" ? LIMITS.phoneRaw : LIMITS.email}
-          value={contact}
-          onChange={(e) => setContact(e.target.value)}
-          onBlur={touch("contact")}
-          aria-invalid={Boolean(contactError)}
-          aria-describedby={contactError ? id("contact-error") : undefined}
-          required
+          placeholder={t.emailPlaceholder}
+          maxLength={LIMITS.email}
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          onBlur={touch("email")}
+          aria-invalid={Boolean(emailError)}
+          aria-describedby={emailError ? id("email-error") : undefined}
         />
-        {contactError && (
-          <p id={id("contact-error")} className="field__error">
-            {contactError}
+        {emailError && (
+          <p id={id("email-error")} className="field__error">
+            {emailError}
           </p>
         )}
       </div>

@@ -44,9 +44,9 @@ describe("content", () => {
 
   it("validation errors come out in the form's language", () => {
     const kk = getContent("kk").form.errors;
-    const { errors } = validateLead({ role: "parent", name: "а".repeat(81), channel: "phone", contact: "" }, kk);
+    const { errors } = validateLead({ role: "parent", name: "а".repeat(81), phone: "" }, kk);
     expect(errors.name).toBe("80 таңбадан аспауы керек");
-    expect(errors.contact).toBe(kk.phone);
+    expect(errors.phone).toBe(kk.phone);
     expect(errors.consent).toBe(kk.consent);
   });
 });

@@ -10,6 +10,7 @@ const COLUMNS: (keyof Lead)[] = [
   "contact_name",
   "channel",
   "contact",
+  "email",
   "organization",
   "status",
   "notes",

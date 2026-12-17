@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { formatDate, requireAdmin, ROLE_LABELS, STATUS_LABELS, STATUSES, type Lead } from "@/lib/admin";
+import { formatDate, requireAdmin, ROLE_LABELS, STATUS_LABELS, STATUSES, whatsappLink, type Lead } from "@/lib/admin";
 import { deleteLead, updateLead } from "../../../actions";
 
 export const metadata = { title: "Заявка" };
@@ -83,12 +83,36 @@ export default async function LeadPage({
                 <dd>{lead.organization}</dd>
               </>
             )}
-            <dt>{lead.channel === "phone" ? "Телефон" : "E-mail"}</dt>
-            <dd>
-              <a className="admin-mono" href={lead.channel === "phone" ? `tel:${lead.contact}` : `mailto:${lead.contact}`}>
-                {lead.contact}
-              </a>
-            </dd>
+            {lead.channel === "phone" ? (
+              <>
+                <dt>WhatsApp</dt>
+                <dd>
+                  <a className="admin-mono" href={whatsappLink(lead.contact)} target="_blank" rel="noopener noreferrer">
+                    {lead.contact}
+                  </a>{" "}
+                  · <a href={`tel:${lead.contact}`}>позвонить</a>
+                </dd>
+              </>
+            ) : (
+              <>
+                <dt>E-mail</dt>
+                <dd>
+                  <a className="admin-mono" href={`mailto:${lead.contact}`}>
+                    {lead.contact}
+                  </a>
+                </dd>
+              </>
+            )}
+            {lead.email && (
+              <>
+                <dt>E-mail</dt>
+                <dd>
+                  <a className="admin-mono" href={`mailto:${lead.email}`}>
+                    {lead.email}
+                  </a>
+                </dd>
+              </>
+            )}
           </dl>
 
           <h2>Обработка</h2>

@@ -24,6 +24,7 @@ type Row = {
   contact_name: string;
   channel: "phone" | "email";
   contact: string;
+  email: string | null;
   organization: string | null;
   source: string;
   status: LeadStatus;
@@ -43,7 +44,7 @@ export default async function LeadsPage({
   const list = applyFilters(
     supabase
       .from("waitlist_leads")
-      .select("id, created_at, role, contact_name, channel, contact, organization, source, status, submission_count", {
+      .select("id, created_at, role, contact_name, channel, contact, email, organization, source, status, submission_count", {
         count: "exact",
       }),
     filters,
@@ -198,6 +199,7 @@ export default async function LeadsPage({
                 </td>
                 <td data-label="Контакт">
                   <span className="admin-mono">{maskContact(row.channel, row.contact)}</span>
+                  {row.email && <div className="admin-sub admin-mono">{maskContact("email", row.email)}</div>}
                 </td>
                 <td data-label="Источник">{row.source}</td>
                 <td data-label="Статус">

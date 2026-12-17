@@ -24,6 +24,8 @@ export type Lead = {
   contact_name: string;
   channel: "phone" | "email";
   contact: string;
+  /** Optional e-mail next to the phone. Older e-mail-only leads have it in `contact`. */
+  email: string | null;
   organization: string | null;
   consent_given_at: string;
   consent_policy_version: string;
@@ -80,6 +82,11 @@ export function maskContact(channel: "phone" | "email", contact: string): string
   return `${contact.slice(0, 5)} ••• •• ${contact.slice(-2)}`;
 }
 
+/** wa.me link for an E.164 number: digits only, no plus. */
+export function whatsappLink(phone: string): string {
+  return `https://wa.me/${phone.replace(/\D/g, "")}`;
+}
+
 /** Contact search is exact-match only, so the list cannot be browsed by partial numbers. */
 export function normalizeContactQuery(q: string): { channel: "phone" | "email"; contact: string } | null {
   const trimmed = q.trim();
@@ -132,7 +139,7 @@ function escapeLike(value: string) {
 const TZ = "+05:00";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function applyFilters<Q extends { eq: any; ilike: any; gte: any; lt: any }>(query: Q, f: LeadFilters): Q {
+export function applyFilters<Q extends { eq: any; ilike: any; gte: any; lt: any; or: any }>(query: Q, f: LeadFilters): Q {
   let q = query;
   if (f.role) q = q.eq("role", f.role);
   if (f.status) q = q.eq("status", f.status);
@@ -146,7 +153,11 @@ export function applyFilters<Q extends { eq: any; ilike: any; gte: any; lt: any 
   if (f.q) {
     const match = normalizeContactQuery(f.q);
     // An unparseable query matches nothing rather than everything.
-    q = match ? q.eq("channel", match.channel).eq("contact", match.contact) : q.eq("id", "00000000-0000-0000-0000-000000000000");
+    if (!match) q = q.eq("id", "00000000-0000-0000-0000-000000000000");
+    // An e-mail can be the main contact (older leads) or the optional extra one. normalizeEmail
+    // allows no commas, quotes or brackets, so it is safe inside the filter string.
+    else if (match.channel === "email") q = q.or(`email.eq.${match.contact},and(channel.eq.email,contact.eq.${match.contact})`);
+    else q = q.eq("channel", match.channel).eq("contact", match.contact);
   }
   return q;
 }
