@@ -47,18 +47,32 @@ describe("cleanText", () => {
 });
 
 describe("validateLead", () => {
-  const base = { role: "parent", name: "Айгерим", channel: "phone", contact: "8 705 715 77 65", consent: true };
+  const base = { role: "parent", name: "Айгерим", phone: "8 705 715 77 65", consent: true };
 
-  it("accepts a parent with a phone", () => {
+  it("accepts a parent with a WhatsApp number and no e-mail", () => {
     const { data, errors } = validateLead(base);
     expect(errors).toEqual({});
     expect(data).toEqual({
       role: "parent",
       name: "Айгерим",
-      channel: "phone",
-      contact: "+77057157765",
+      phone: "+77057157765",
+      email: null,
       organization: null,
     });
+  });
+
+  it("keeps an optional e-mail next to the number", () => {
+    const { data, errors } = validateLead({ ...base, email: " Name@Mail.KZ " });
+    expect(errors).toEqual({});
+    expect(data?.email).toBe("name@mail.kz");
+  });
+
+  it("treats a blank e-mail as no e-mail", () => {
+    expect(validateLead({ ...base, email: "   " }).data?.email).toBeNull();
+  });
+
+  it("rejects an e-mail that is filled in but invalid", () => {
+    expect(validateLead({ ...base, email: "name@" }).errors.email).toBeDefined();
   });
 
   it("never keeps an organization for parents", () => {
@@ -74,14 +88,14 @@ describe("validateLead", () => {
     expect(validateLead({ ...base, consent: false }).errors.consent).toBeDefined();
   });
 
-  it("rejects unknown roles and channels", () => {
-    const { errors } = validateLead({ ...base, role: "admin", channel: "telegram" });
-    expect(errors.role).toBeDefined();
-    expect(errors.channel).toBeDefined();
+  it("rejects unknown roles", () => {
+    expect(validateLead({ ...base, role: "admin" }).errors.role).toBeDefined();
   });
 
-  it("validates the contact against the chosen channel", () => {
-    expect(validateLead({ ...base, channel: "email" }).errors.contact).toBeDefined();
+  it("requires the WhatsApp number, even when an e-mail is given", () => {
+    expect(validateLead({ ...base, phone: "", email: "name@mail.kz" }).errors.phone).toBeDefined();
+    expect(validateLead({ ...base, phone: undefined }).errors.phone).toBeDefined();
+    expect(validateLead({ ...base, phone: "12345" }).errors.phone).toBeDefined();
   });
 
   it("rejects names that arrived in a broken encoding", () => {

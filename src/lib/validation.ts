@@ -6,9 +6,6 @@
 export const ROLES = ["parent", "specialist", "center"] as const;
 export type Role = (typeof ROLES)[number];
 
-export const CHANNELS = ["phone", "email"] as const;
-export type Channel = (typeof CHANNELS)[number];
-
 export const LIMITS = {
   name: 80,
   organization: 120,
@@ -60,14 +57,16 @@ export function normalizePhone(raw: string): string | null {
 }
 
 export type FieldErrors = Partial<
-  Record<"role" | "name" | "channel" | "contact" | "organization" | "consent", string>
+  Record<"role" | "name" | "phone" | "email" | "organization" | "consent", string>
 >;
 
+/** The WhatsApp number is required (it is how we reach people); e-mail is optional. */
 export type LeadInput = {
   role: Role;
   name: string;
-  channel: Channel;
-  contact: string;
+  /** E.164, e.g. +77051234567. */
+  phone: string;
+  email: string | null;
   organization: string | null;
 };
 
@@ -79,7 +78,6 @@ export type ErrorMessages = {
   /** `{max}` is replaced with the limit. */
   nameTooLong: string;
   nameEncoding: string;
-  channel: string;
   phone: string;
   email: string;
   /** `{max}` is replaced with the limit. */
@@ -94,9 +92,8 @@ export const MESSAGES: ErrorMessages = {
   nameTooShort: "Имя слишком короткое",
   nameTooLong: "Не больше {max} символов",
   nameEncoding: "Имя содержит нечитаемые символы — введите его ещё раз",
-  channel: "Выберите способ связи",
-  phone: "Введите номер телефона, например +7 705 123 45 67",
-  email: "Введите e-mail, например name@mail.kz",
+  phone: "Введите номер WhatsApp, например +7 705 123 45 67",
+  email: "Проверьте e-mail, например name@mail.kz, или оставьте поле пустым",
   organizationLong: "Не больше {max} символов",
   consent: "Нужно согласие, чтобы мы могли сообщить о запуске",
 };
@@ -122,17 +119,15 @@ export function validateLead(
   else if (name.length < 2) errors.name = messages.nameTooShort;
   else if (name.length > LIMITS.name) errors.name = withMax(messages.nameTooLong, LIMITS.name);
 
-  const channel = CHANNELS.includes(raw.channel as Channel) ? (raw.channel as Channel) : null;
-  if (!channel) errors.channel = messages.channel;
+  const phone = normalizePhone(typeof raw.phone === "string" ? raw.phone : "");
+  if (!phone) errors.phone = messages.phone;
 
-  const contactRaw = typeof raw.contact === "string" ? raw.contact : "";
-  let contact: string | null = null;
-  if (channel === "phone") {
-    contact = normalizePhone(contactRaw);
-    if (!contact) errors.contact = messages.phone;
-  } else if (channel === "email") {
-    contact = normalizeEmail(contactRaw);
-    if (!contact) errors.contact = messages.email;
+  // Optional: empty means "no e-mail", but whatever is typed must be a real address.
+  const emailRaw = typeof raw.email === "string" ? raw.email.trim() : "";
+  let email: string | null = null;
+  if (emailRaw) {
+    email = normalizeEmail(emailRaw);
+    if (!email) errors.email = messages.email;
   }
 
   // Organization is only meaningful for specialists and centers; parents never send it.
@@ -145,10 +140,10 @@ export function validateLead(
 
   if (raw.consent !== true) errors.consent = messages.consent;
 
-  if (Object.keys(errors).length > 0 || !role || !channel || !contact) {
+  if (Object.keys(errors).length > 0 || !role || !phone) {
     return { data: null, errors };
   }
-  return { data: { role, name, channel, contact, organization }, errors };
+  return { data: { role, name, phone, email, organization }, errors };
 }
 
 // ---------------------------------------------------------------------------------------

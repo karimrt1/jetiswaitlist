@@ -18,18 +18,27 @@ await db.exec(`
   alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 `);
 await db.exec(readFileSync(new URL("../migrations/20261205000000_waitlist.sql", import.meta.url), "utf8"));
-ok(true, "migration applied");
+// A lead from before WhatsApp became required: e-mail only.
+await db.exec("insert into public.waitlist_leads (role, contact_name, channel, contact, consent_given_at, consent_policy_version) values ('parent','Old Lead','email','old@mail.kz', now(), 'v0')");
+await db.exec(readFileSync(new URL("../migrations/20261217000000_whatsapp_required.sql", import.meta.url), "utf8"));
+ok(true, "migrations applied");
+ok((await db.query("select channel, email from public.waitlist_leads where contact='old@mail.kz'")).rows[0].channel === "email", "old e-mail-only lead kept");
+await db.exec("delete from public.waitlist_leads where contact='old@mail.kz'; truncate public.admin_audit_log");
 
 const hash = "a".repeat(64);
 const submit = (role, contact, extra = {}) => db.query(
-  `select public.submit_waitlist_lead($1,$2::public.lead_role,$3,$4::public.contact_channel,$5,$6,'v1',$7,null,$8,$9,null,null,null,null,'/','https://l.wa.me/',null,null) as r`,
-  [extra.hash ?? hash, role, extra.name ?? "Айгерим", extra.channel ?? "phone", contact, extra.org ?? null, extra.source ?? "whatsapp", extra.src ?? null, extra.utm ?? "whatsapp"]);
+  `select public.submit_waitlist_lead($1,$2::public.lead_role,$3,$4,$5,$6,'v1',$7,null,$8,$9,null,null,null,null,'/','https://l.wa.me/',null,null) as r`,
+  [extra.hash ?? hash, role, extra.name ?? "Айгерим", contact, extra.email ?? null, extra.org ?? null, extra.source ?? "whatsapp", extra.src ?? null, extra.utm ?? "whatsapp"]);
 
 await db.exec("set role service_role");
 ok((await submit("parent", "+77051234567")).rows[0].r === "created", "first submit created");
 ok((await submit("parent", "+77051234567", { name: "Hacker" })).rows[0].r === "updated", "duplicate updated");
 const row = (await db.query("select contact_name, submission_count, organization from public.waitlist_leads where contact = '+77051234567'")).rows[0];
 ok(row.contact_name === "Айгерим" && row.submission_count === 2, "duplicate kept original name, count=2");
+await submit("parent", "+77051234567", { email: "first@mail.kz", hash: "9".repeat(64) });
+await submit("parent", "+77051234567", { email: "other@mail.kz", hash: "9".repeat(64) });
+const withEmail = (await db.query("select channel, email, submission_count from public.waitlist_leads where contact = '+77051234567'")).rows[0];
+ok(withEmail.channel === "phone" && withEmail.email === "first@mail.kz", "e-mail filled once, never overwritten");
 ok((await submit("parent", "+77050000001", { org: "Should drop" })).rows[0].r === "created", "parent with org");
 ok((await db.query("select organization from public.waitlist_leads where contact='+77050000001'")).rows[0].organization === null, "parent organization nulled");
 await submit("center", "+77050000002", { org: "Радуга" });
@@ -38,6 +47,8 @@ const r6 = (await submit("parent", "+77050000003")).rows[0].r;
 ok(r6 === "rate_limited", `6th submit from same ip rate limited (${r6})`);
 ok((await submit("parent", "+77050000003", { hash: "b".repeat(64) })).rows[0].r === "created", "other ip allowed");
 try { await submit("parent", "not-a-phone", { hash: "c".repeat(64) }); ok(false, "bad phone rejected by CHECK"); } catch { ok(true, "bad phone rejected by CHECK"); }
+try { await submit("parent", null, { hash: "e".repeat(64) }); ok(false, "missing phone rejected"); } catch { ok(true, "missing phone rejected"); }
+try { await submit("parent", "+77050000010", { hash: "f".repeat(64), email: "Bad@Mail" }); ok(false, "bad email rejected by CHECK"); } catch { ok(true, "bad email rejected by CHECK"); }
 try { await submit("parent", "+77050000009", { hash: "d".repeat(64), src: "bad src!" }); ok(false, "bad src rejected"); } catch { ok(true, "bad src rejected by CHECK"); }
 await db.exec("reset role");
 
@@ -46,7 +57,7 @@ await db.exec("set role anon");
 for (const [sql, label] of [
   ["select count(*) from public.waitlist_leads", "anon select"],
   ["insert into public.waitlist_leads (role, contact_name, channel, contact, consent_given_at, consent_policy_version) values ('parent','X Y','phone','+77050000099', now(), 'v')", "anon insert"],
-  [`select public.submit_waitlist_lead('${hash}','parent','Name','phone','+77050000098',null,'v',null,null,null,null,null,null,null,null,null,null,null,null)`, "anon rpc submit"],
+  [`select public.submit_waitlist_lead('${hash}','parent','Name','+77050000098',null,null,'v',null,null,null,null,null,null,null,null,null,null,null,null)`, "anon rpc submit"],
   ["select count(*) from private.rate_limit_hits", "anon private schema"],
 ]) { try { await db.query(sql); ok(false, label + " blocked"); } catch { ok(true, label + " blocked"); } }
 await db.exec("reset role");
